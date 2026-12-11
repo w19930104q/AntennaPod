@@ -20,8 +20,15 @@ import org.robolectric.RuntimeEnvironment;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -122,6 +129,104 @@ public class FeedDatabaseWriterTest {
         List<DownloadResult> downloadLog = DBReader.getDownloadLog();
         assertEquals(1, downloadLog.size());
         assertEquals(DownloadError.ERROR_PARSER_EXCEPTION_DUPLICATE, downloadLog.get(0).getReason());
+    }
+
+    @Test
+    public void testDuplicateIdentifiersInNewFeedAreStoredOnce() {
+        Feed feed = createFeed();
+        feed.getItems().add(createItem("same-identifier", "Same Episode", feed));
+        feed.getItems().add(createItem("same-identifier", "Same Episode", feed));
+
+        Feed storedFeed = FeedDatabaseWriter.updateFeed(context, feed, false);
+        List<FeedItem> storedItems = DBReader.getFeedItemList(storedFeed, FeedItemFilter.unfiltered(),
+                SortOrder.EPISODE_TITLE_A_Z, 0, Integer.MAX_VALUE);
+
+        assertEquals(1, storedItems.size());
+        assertEquals("same-identifier", storedItems.get(0).getItemIdentifier());
+    }
+
+    @Test
+    public void testDuplicateIdentifiersOnRefreshKeepPlaybackState() {
+        Feed feed = createFeed();
+        FeedItem playedItem = new FeedItem(0, "Same Episode", "same-identifier", "link",
+                new Date(), FeedItem.PLAYED, feed);
+        feed.getItems().add(playedItem);
+        Feed storedFeed = FeedDatabaseWriter.updateFeed(context, feed, false);
+
+        Feed refreshedFeed = createFeed();
+        refreshedFeed.setId(storedFeed.getId());
+        refreshedFeed.getItems().add(new FeedItem(0, "Same Episode", "same-identifier", "link",
+                new Date(), FeedItem.UNPLAYED, refreshedFeed));
+        refreshedFeed.getItems().add(new FeedItem(0, "Same Episode", "same-identifier", "link",
+                new Date(), FeedItem.UNPLAYED, refreshedFeed));
+        FeedDatabaseWriter.updateFeed(context, refreshedFeed, false);
+
+        List<FeedItem> storedItems = DBReader.getFeedItemList(storedFeed, FeedItemFilter.unfiltered(),
+                SortOrder.EPISODE_TITLE_A_Z, 0, Integer.MAX_VALUE);
+        assertEquals(1, storedItems.size());
+        assertEquals(FeedItem.PLAYED, storedItems.get(0).getPlayState());
+    }
+
+    @Test
+    public void testFailedRefreshMarksFailureAndKeepsItems() throws ExecutionException, InterruptedException {
+        Feed feed = createFeed();
+        feed.getItems().add(createItem("stable-identifier", "Stable Episode", feed));
+        Feed storedFeed = FeedDatabaseWriter.updateFeed(context, feed, false);
+
+        DBWriter.setFeedLastUpdateFailed(storedFeed.getId(), true).get();
+        Feed failedFeed = DBReader.getFeed(storedFeed.getId(), false, 0, Integer.MAX_VALUE);
+        assertTrue(failedFeed.hasLastUpdateFailed());
+        assertEquals(1, failedFeed.getItems().size());
+
+        Feed recoveredFeed = createFeed();
+        recoveredFeed.setId(storedFeed.getId());
+        FeedDatabaseWriter.updateFeed(context, recoveredFeed, false);
+
+        Feed recoveredFromDb = DBReader.getFeed(storedFeed.getId(), false, 0, Integer.MAX_VALUE);
+        assertEquals(1, recoveredFromDb.getItems().size());
+        assertFalse(recoveredFromDb.hasLastUpdateFailed());
+    }
+
+    @Test
+    public void testConcurrentFeedUpdatesWithDuplicateIdentifiers() throws Exception {
+        int feedCount = 100;
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(feedCount);
+        List<Future<?>> futures = new ArrayList<>();
+        for (int i = 0; i < feedCount; i++) {
+            final int feedIndex = i;
+            futures.add(executor.submit(() -> {
+                try {
+                    start.await();
+                    Feed feed = createFeed();
+                    feed.setDownloadUrl("https://example.com/feed-" + feedIndex);
+                    feed.getItems().add(createItem("episode-" + feedIndex, "Episode " + feedIndex, feed));
+                    feed.getItems().add(createItem("episode-" + feedIndex, "Episode " + feedIndex, feed));
+                    FeedDatabaseWriter.updateFeed(context, feed, false);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    done.countDown();
+                }
+            }));
+        }
+        start.countDown();
+        assertTrue(done.await(60, TimeUnit.SECONDS));
+        for (Future<?> future : futures) {
+            future.get(10, TimeUnit.SECONDS);
+        }
+        executor.shutdown();
+
+        List<Feed> feeds = DBReader.getFeedList();
+        assertEquals(feedCount, feeds.size());
+        Set<String> identifiers = new HashSet<>();
+        for (Feed feed : feeds) {
+            List<FeedItem> items = DBReader.getFeedItemList(feed, FeedItemFilter.unfiltered(),
+                    SortOrder.DATE_NEW_OLD, 0, Integer.MAX_VALUE);
+            assertEquals(1, items.size());
+            assertTrue(identifiers.add(items.get(0).getItemIdentifier()));
+        }
     }
 
     @Test

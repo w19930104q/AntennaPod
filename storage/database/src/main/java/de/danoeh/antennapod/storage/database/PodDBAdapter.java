@@ -55,7 +55,7 @@ public class PodDBAdapter {
 
     private static final String TAG = "PodDBAdapter";
     public static final String DATABASE_NAME = "Antennapod.db";
-    public static final int VERSION = 3110000;
+    public static final int VERSION = 3110001;
 
     /**
      * Maximum number of arguments for IN-operator.
@@ -234,6 +234,12 @@ public class PodDBAdapter {
     static final String CREATE_INDEX_FEEDITEMS_READ = "CREATE INDEX "
             + TABLE_NAME_FEED_ITEMS + "_" + KEY_READ + " ON " + TABLE_NAME_FEED_ITEMS + " ("
             + KEY_READ + ")";
+
+    static final String CREATE_UNIQUE_INDEX_FEEDITEMS_FEED_IDENTIFIER = "CREATE UNIQUE INDEX "
+            + TABLE_NAME_FEED_ITEMS + "_" + KEY_FEED + "_" + KEY_ITEM_IDENTIFIER + "_unique"
+            + " ON " + TABLE_NAME_FEED_ITEMS + " (" + KEY_FEED + ", " + KEY_ITEM_IDENTIFIER + ")"
+            + " WHERE " + KEY_ITEM_IDENTIFIER + " IS NOT NULL"
+            + " AND " + KEY_ITEM_IDENTIFIER + " <> ''";
 
     static final String CREATE_INDEX_QUEUE_FEEDITEM = "CREATE INDEX "
             + TABLE_NAME_QUEUE + "_" + KEY_FEEDITEM + " ON " + TABLE_NAME_QUEUE + " ("
@@ -1604,6 +1610,7 @@ public class PodDBAdapter {
             db.execSQL(CREATE_INDEX_FEEDITEMS_FEED);
             db.execSQL(CREATE_INDEX_FEEDITEMS_PUBDATE);
             db.execSQL(CREATE_INDEX_FEEDITEMS_READ);
+            db.execSQL(CREATE_UNIQUE_INDEX_FEEDITEMS_FEED_IDENTIFIER);
             db.execSQL(CREATE_INDEX_FEEDMEDIA_FEEDITEM);
             db.execSQL(CREATE_INDEX_QUEUE_FEEDITEM);
             db.execSQL(CREATE_INDEX_SIMPLECHAPTERS_FEEDITEM);

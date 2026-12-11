@@ -18,8 +18,10 @@ import org.greenrobot.eventbus.EventBus;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 
 /**
@@ -56,6 +58,7 @@ public abstract class FeedDatabaseWriter {
      * @return The updated Feed from the database if it already existed, or the new Feed from the parameters otherwise.
      */
     public static synchronized Feed updateFeed(Context context, Feed newFeed, boolean removeUnlistedItems) {
+        newFeed.setItems(deduplicateByIdentifier(newFeed.getItems()));
         Feed resultFeed;
         List<FeedItem> unlistedItems = new ArrayList<>();
         List<FeedItem> itemsToAddToQueue = new ArrayList<>();
@@ -236,5 +239,21 @@ public abstract class FeedDatabaseWriter {
         return "Title: " + item.getTitle()
                 + "\nID: " + item.getItemIdentifier()
                 + ((item.getMedia() == null) ? "" : "\nURL: " + item.getMedia().getDownloadUrl());
+    }
+
+    private static List<FeedItem> deduplicateByIdentifier(List<FeedItem> items) {
+        if (items == null) {
+            return null;
+        }
+        List<FeedItem> deduplicatedItems = new ArrayList<>(items.size());
+        Set<String> seenIdentifiers = new HashSet<>();
+        for (FeedItem item : items) {
+            String identifier = item.getItemIdentifier();
+            if (identifier != null && !identifier.isEmpty() && !seenIdentifiers.add(identifier)) {
+                continue;
+            }
+            deduplicatedItems.add(item);
+        }
+        return deduplicatedItems;
     }
 }

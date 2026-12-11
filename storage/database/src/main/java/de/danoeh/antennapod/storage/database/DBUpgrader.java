@@ -355,6 +355,10 @@ class DBUpgrader {
             db.execSQL("DELETE FROM " + PodDBAdapter.TABLE_NAME_FAVORITES + " WHERE " + PodDBAdapter.KEY_FEEDITEM
                     + " NOT IN (SELECT " + PodDBAdapter.KEY_ID + " FROM " + PodDBAdapter.TABLE_NAME_FEED_ITEMS + ")");
         }
+        if (oldVersion < 3110001) {
+            FeedItemDuplicateCleaner.deduplicateByIdentifier(db);
+            db.execSQL(PodDBAdapter.CREATE_UNIQUE_INDEX_FEEDITEMS_FEED_IDENTIFIER);
+        }
     }
 
 }
