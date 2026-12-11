@@ -56,6 +56,7 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
     private static final String MEDIA_ID_SUBSCRIPTIONS = "subscriptions";
     private static final String MEDIA_ID_CONTINUE_LISTENING = "continue_listening";
     private static final int CONTINUE_LISTENING_NUM_EPISODES = 8;
+    private static final long MAXIMUM_RESTORE_REWIND_MS = 1000;
     private static final ImmutableList<String> BROWSABLE_MEDIA_IDS = ImmutableList.of(
             MEDIA_ID_ROOT, MEDIA_ID_QUEUE, MEDIA_ID_DOWNLOADS, MEDIA_ID_EPISODES,
             MEDIA_ID_SUBSCRIPTIONS, MEDIA_ID_CONTINUE_LISTENING);
@@ -276,7 +277,8 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
                     .subscribe(media -> {
                         long startPosition = SkipUtils.skipIntroIfNecessary(context, media);
                         startPosition = RewindAfterPauseUtils.calculatePositionWithRewind(
-                                (int) startPosition, media.getLastPlayedTimeStatistics());
+                                (int) startPosition, media.getLastPlayedTimeStatistics(),
+                                MAXIMUM_RESTORE_REWIND_MS);
                         future.set(new MediaSession.MediaItemsWithStartPosition(
                                 Collections.singletonList(MediaItemAdapter.fromPlayable(context, media, false)),
                                 0, startPosition));
@@ -303,7 +305,8 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
                     if (startPosition == C.TIME_UNSET) {
                         startPosition = SkipUtils.skipIntroIfNecessary(context, result.second);
                         startPosition = RewindAfterPauseUtils.calculatePositionWithRewind(
-                                (int) startPosition, result.second.getLastPlayedTimeStatistics());
+                                (int) startPosition, result.second.getLastPlayedTimeStatistics(),
+                                MAXIMUM_RESTORE_REWIND_MS);
                     }
                     future.set(new MediaSession.MediaItemsWithStartPosition(result.first, index, startPosition));
                 }, error -> {
@@ -372,7 +375,8 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
                         media -> {
                             long startPosition = SkipUtils.skipIntroIfNecessary(context, media);
                             startPosition = RewindAfterPauseUtils.calculatePositionWithRewind(
-                                    (int) startPosition, media.getLastPlayedTimeStatistics());
+                                    (int) startPosition, media.getLastPlayedTimeStatistics(),
+                                    MAXIMUM_RESTORE_REWIND_MS);
                             Log.d(TAG, "onPlaybackResumption: resuming id=" + media.getId()
                                     + ", title=" + (media.getItem() != null ? media.getItem().getTitle() : "null")
                                     + ", startPosition=" + startPosition);

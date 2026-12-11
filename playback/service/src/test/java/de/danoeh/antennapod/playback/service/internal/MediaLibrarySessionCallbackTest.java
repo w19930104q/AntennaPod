@@ -10,6 +10,8 @@ import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.net.sync.serviceinterface.SynchronizationQueue;
 import de.danoeh.antennapod.net.sync.serviceinterface.SynchronizationQueueStub;
 import de.danoeh.antennapod.playback.base.MediaItemAdapter;
+import de.danoeh.antennapod.storage.database.DBReader;
+import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.database.FeedDatabaseWriter;
 import de.danoeh.antennapod.storage.database.PodDBAdapter;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
@@ -26,6 +28,7 @@ import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 
 @RunWith(RobolectricTestRunner.class)
@@ -83,6 +86,27 @@ public class MediaLibrarySessionCallbackTest {
                 .get(5, TimeUnit.SECONDS);
         assertEquals(1, result.mediaItems.size());
         assertEquals(String.valueOf(media.getId()), result.mediaItems.get(0).mediaId);
+    }
+
+    @Test
+    public void onPlaybackResumptionRestoresPositionWithinTwoSeconds() throws Exception {
+        FeedMedia media = seedEpisode();
+        media.setDuration(600000);
+        long lastPlayed = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(2);
+        PlayableUtils.saveCurrentPosition(media, 120000, lastPlayed);
+        DBWriter.tearDownTests();
+        media = DBReader.getFeedMedia(media.getId());
+        assertEquals(120000, media.getPosition());
+        PlaybackPreferences.writeMediaPlaying(media);
+
+        MediaSession.MediaItemsWithStartPosition result = callback.onPlaybackResumption(session, controllerInfo)
+                .get(5, TimeUnit.SECONDS);
+
+        assertEquals(1, result.mediaItems.size());
+        assertTrue("Restored position must not be more than 2s behind the saved position",
+                media.getPosition() - result.startPositionMs <= 2000);
+        assertTrue("Restored position must not be ahead of the saved position",
+                result.startPositionMs <= media.getPosition());
     }
 
     @Test

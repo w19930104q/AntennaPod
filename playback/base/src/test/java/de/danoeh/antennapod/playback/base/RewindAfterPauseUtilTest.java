@@ -62,4 +62,37 @@ public class RewindAfterPauseUtilTest {
 
         assertEquals(0, position);
     }
+
+    @Test
+    public void testCalculatePositionWithRewindMaximumRewindLimitsLongRewind() {
+        final int ORIGINAL_POSITION = 60000;
+        final long MAXIMUM_REWIND = 1000;
+        long lastPlayed = System.currentTimeMillis() - RewindAfterPauseUtils.ELAPSED_TIME_FOR_LONG_REWIND - 1000;
+        int position = RewindAfterPauseUtils.calculatePositionWithRewind(
+                ORIGINAL_POSITION, lastPlayed, MAXIMUM_REWIND);
+
+        assertEquals(ORIGINAL_POSITION - MAXIMUM_REWIND, position);
+    }
+
+    @Test
+    public void testCalculatePositionWithRewindMaximumRewindDoesNotMoveForward() {
+        final int ORIGINAL_POSITION = 60000;
+        final long MAXIMUM_REWIND = 1000;
+        long lastPlayed = System.currentTimeMillis() - 500;
+        int position = RewindAfterPauseUtils.calculatePositionWithRewind(
+                ORIGINAL_POSITION, lastPlayed, MAXIMUM_REWIND);
+
+        assertEquals(ORIGINAL_POSITION - RewindAfterPauseUtils.MINIMUM_REWIND, position);
+    }
+
+    @Test
+    public void testCalculatePositionWithRewindMaximumRewindClampsAtZero() {
+        final int ORIGINAL_POSITION = 100;
+        final long MAXIMUM_REWIND = 1000;
+        long lastPlayed = System.currentTimeMillis() - RewindAfterPauseUtils.ELAPSED_TIME_FOR_LONG_REWIND - 1000;
+        int position = RewindAfterPauseUtils.calculatePositionWithRewind(
+                ORIGINAL_POSITION, lastPlayed, MAXIMUM_REWIND);
+
+        assertEquals(0, position);
+    }
 }

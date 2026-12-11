@@ -452,11 +452,13 @@ public class AudioPlayerFragment extends Fragment implements
         if (seekedToChapterStart) {
             seekedToChapterStart = false;
         } else if (currentMedia != null) {
-            final float prog = seekBar.getProgress() / ((float) seekBar.getMax());
+            final float prog = Math.max(0f, Math.min(1f, seekBar.getProgress() / ((float) seekBar.getMax())));
             final FeedMedia media = currentMedia;
             PlaybackController.bindToMedia3Service(getContext(), controller -> {
                 if (controller.getCurrentMediaItem() != null) {
-                    controller.seekTo((long) (controller.getDuration() * prog));
+                    if (controller.getDuration() > 0) {
+                        controller.seekTo((long) (controller.getDuration() * prog));
+                    }
                 } else {
                     seekWithoutPlaybackService(media, (int) (media.getDuration() * prog));
                 }
@@ -472,6 +474,10 @@ public class AudioPlayerFragment extends Fragment implements
     }
 
     private void seekWithoutPlaybackService(FeedMedia media, int position) {
+        position = Math.max(0, position);
+        if (media.getDuration() > 0) {
+            position = Math.min(position, media.getDuration());
+        }
         media.setPosition(position);
         DBWriter.setFeedMediaPlaybackInformation(media);
         EventBus.getDefault().post(new PlaybackPositionEvent(media.getPosition(), media.getDuration()));

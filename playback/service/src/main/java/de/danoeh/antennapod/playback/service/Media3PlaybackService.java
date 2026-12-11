@@ -88,7 +88,7 @@ import java.util.concurrent.TimeUnit;
 
 public class Media3PlaybackService extends MediaLibraryService {
     private static final String TAG = "M3PlaybackService";
-    private static final long POSITION_SAVE_INTERVAL_MS = 5000;
+    private static final long POSITION_SAVE_INTERVAL_MS = 1000;
     private ExoPlayer exoPlayer;
     private Player player;
     private MediaLibrarySession mediaSession;
@@ -263,9 +263,14 @@ public class Media3PlaybackService extends MediaLibraryService {
 
             @Override
             public void seekTo(long positionMs) {
-                super.seekTo(positionMs);
+                long safePositionMs = Math.max(0, positionMs);
+                long duration = player.getDuration();
+                if (duration > 0 && safePositionMs > duration) {
+                    safePositionMs = duration;
+                }
+                super.seekTo(safePositionMs);
                 EventBus.getDefault().post(
-                        new PlaybackPositionEvent((int) positionMs, (int) player.getDuration()));
+                        new PlaybackPositionEvent((int) safePositionMs, (int) duration));
                 updateChapterArtwork();
             }
         };
@@ -471,6 +476,7 @@ public class Media3PlaybackService extends MediaLibraryService {
                     currentPlayable = null;
                 }
             } else {
+                notifyMediaItemTransitionImmediately(mediaItem);
                 ensureCurrentMediaLoaded();
             }
         }
@@ -488,6 +494,12 @@ public class Media3PlaybackService extends MediaLibraryService {
     @Override
     public MediaLibrarySession onGetSession(@NonNull MediaSession.ControllerInfo controllerInfo) {
         return mediaSession;
+    }
+
+    @Override
+    public void onTaskRemoved(@Nullable Intent rootIntent) {
+        saveCurrentPosition();
+        super.onTaskRemoved(rootIntent);
     }
 
     @UnstableApi
@@ -614,6 +626,34 @@ public class Media3PlaybackService extends MediaLibraryService {
                     ? player.getCurrentMediaItem().mediaId
                     : "null"), e);
         }
+    }
+
+    /**
+     * Updates the persisted "currently playing" media and notifies the UI immediately when the
+     * player transitions to another media item, instead of waiting for the asynchronous media
+     * loading to finish. This keeps the player screen in sync with the notification and
+     * lock-screen controls while skipping to the next episode.
+     */
+    private void notifyMediaItemTransitionImmediately(MediaItem mediaItem) {
+        if (MediaItemAdapter.MEDIA_ID_CONFIRM_STREAMING.equals(mediaItem.mediaId)) {
+            return;
+        }
+        final long mediaId;
+        try {
+            mediaId = Long.parseLong(mediaItem.mediaId);
+        } catch (NumberFormatException e) {
+            return;
+        }
+        if (mediaId == PlaybackPreferences.getCurrentlyPlayingFeedMediaId()) {
+            return;
+        }
+        Schedulers.io().scheduleDirect(() -> {
+            FeedMedia media = DBReader.getFeedMedia(mediaId);
+            if (media != null && media.getItem() != null && media.getItem().getFeed() != null) {
+                PlaybackPreferences.writeMediaPlaying(media);
+                EventBus.getDefault().post(new PlayerStatusEvent());
+            }
+        });
     }
 
     private void updateChapterArtwork() {

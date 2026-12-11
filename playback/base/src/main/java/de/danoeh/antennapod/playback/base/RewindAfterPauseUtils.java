@@ -45,4 +45,21 @@ public abstract class RewindAfterPauseUtils {
             return currentPosition;
         }
     }
+
+    /**
+     * Same as {@link #calculatePositionWithRewind(int, long)}, but limits the rewind so that
+     * playback can resume close to where it was interrupted, for example after the system
+     * killed the playback process.
+     *
+     * @param currentPosition  current position in a media file in ms
+     * @param lastPlayedTimeStatistics  timestamp when was media paused
+     * @param maximumRewindMs  maximum number of ms the position is moved backwards
+     * @return  new rewinded position for playback in milliseconds
+     */
+    public static int calculatePositionWithRewind(int currentPosition, long lastPlayedTimeStatistics,
+                                                   long maximumRewindMs) {
+        int rewindedPosition = calculatePositionWithRewind(currentPosition, lastPlayedTimeStatistics);
+        long minimumPosition = Math.max(0, currentPosition - maximumRewindMs);
+        return (int) Math.max(rewindedPosition, minimumPosition);
+    }
 }
