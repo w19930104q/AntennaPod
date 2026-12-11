@@ -350,6 +350,11 @@
     <string name="download_error_io_error">IO error</string>
     <string name="download_error_request_error">Request error</string>
     <string name="download_error_db_access">Database access error</string>
+    <string name="download_error_category_network">Network problem</string>
+    <string name="download_error_category_server">Server problem</string>
+    <string name="download_error_category_storage">Storage problem</string>
+    <string name="download_error_category_other">Other problem</string>
+    <string name="download_error_with_category">%1$s: %2$s</string>
     <plurals name="downloads_left">
         <item quantity="one">%d download left</item>
         <item quantity="other">%d downloads left</item>

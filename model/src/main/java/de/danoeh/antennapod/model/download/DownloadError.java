@@ -46,4 +46,30 @@ public enum DownloadError {
     public int getCode() {
         return code;
     }
+
+    /** Classify the error into network, server or local storage problems. */
+    public DownloadErrorCategory getCategory() {
+        switch (this) {
+            case ERROR_CONNECTION_ERROR:
+            case ERROR_UNKNOWN_HOST:
+            case ERROR_REQUEST_ERROR:
+            case ERROR_CERTIFICATE:
+            case ERROR_IO_BLOCKED:
+            case ERROR_MALFORMED_URL:
+                return DownloadErrorCategory.NETWORK;
+            case ERROR_HTTP_DATA_ERROR:
+            case ERROR_UNAUTHORIZED:
+            case ERROR_FORBIDDEN:
+            case ERROR_NOT_FOUND:
+                return DownloadErrorCategory.SERVER;
+            case ERROR_NOT_ENOUGH_SPACE:
+            case ERROR_IO_ERROR:
+            case ERROR_IO_WRONG_SIZE:
+            case ERROR_DEVICE_NOT_FOUND:
+            case ERROR_FILE_EXISTS:
+                return DownloadErrorCategory.STORAGE;
+            default:
+                return DownloadErrorCategory.OTHER;
+        }
+    }
 }

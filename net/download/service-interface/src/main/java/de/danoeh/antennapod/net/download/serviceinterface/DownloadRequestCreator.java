@@ -44,7 +44,8 @@ public class DownloadRequestCreator {
         }
 
         if (dest.exists() && !partiallyDownloadedFileExists) {
-            dest = findUnusedFile(dest);
+            boolean deleted = dest.delete();
+            Log.d(TAG, "Deleted leftover of earlier download attempt " + dest.getPath() + ": " + deleted);
         }
         Log.d(TAG, "Requesting download of url " + media.getDownloadUrl());
 
@@ -55,26 +56,6 @@ public class DownloadRequestCreator {
 
         return new DownloadRequestBuilder(dest.toString(), media)
                 .withAuthentication(username, password);
-    }
-
-    private static File findUnusedFile(File dest) {
-        // find different name
-        File newDest = null;
-        for (int i = 1; i < Integer.MAX_VALUE; i++) {
-            String newName = FilenameUtils.getBaseName(dest
-                    .getName())
-                    + "-"
-                    + i
-                    + FilenameUtils.EXTENSION_SEPARATOR
-                    + FilenameUtils.getExtension(dest.getName());
-            Log.d(TAG, "Testing filename " + newName);
-            newDest = new File(dest.getParent(), newName);
-            if (!newDest.exists()) {
-                Log.d(TAG, "File doesn't exist yet. Using " + newName);
-                break;
-            }
-        }
-        return newDest;
     }
 
     private static String getFeedfilePath() {

@@ -208,6 +208,7 @@ public class EpisodeDownloadWorker extends Worker {
         if (status.getReason() == DownloadError.ERROR_FORBIDDEN
                 || status.getReason() == DownloadError.ERROR_NOT_FOUND
                 || status.getReason() == DownloadError.ERROR_UNAUTHORIZED
+                || status.getReason() == DownloadError.ERROR_NOT_ENOUGH_SPACE
                 || status.getReason() == DownloadError.ERROR_IO_BLOCKED) {
             // Fail fast, these are probably unrecoverable
             sendErrorNotification(request.getTitle());

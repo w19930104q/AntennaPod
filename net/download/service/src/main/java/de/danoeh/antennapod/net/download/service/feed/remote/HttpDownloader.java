@@ -130,16 +130,22 @@ public class HttpDownloader extends Downloader {
             connection = new BufferedInputStream(responseBody.byteStream());
 
             String contentRangeHeader = (fileExists) ? response.header("Content-Range") : null;
+            long resumePosition = -1;
             if (fileExists && response.code() == HttpURLConnection.HTTP_PARTIAL
                     && !TextUtils.isEmpty(contentRangeHeader)) {
                 String start = contentRangeHeader.substring("bytes ".length(),
                         contentRangeHeader.indexOf("-"));
-                request.setSoFar(Long.parseLong(start));
+                resumePosition = Long.parseLong(start);
+            }
+            if (resumePosition >= 0 && resumePosition <= destination.length()) {
+                request.setSoFar(resumePosition);
                 Log.d(TAG, "Starting download at position " + request.getSoFar());
 
                 out = new RandomAccessFile(destination, "rw");
-                out.seek(request.getSoFar());
+                out.seek(resumePosition);
+                out.setLength(resumePosition);
             } else {
+                request.setSoFar(0);
                 boolean success = destination.delete();
                 success |= destination.createNewFile();
                 if (!success) {

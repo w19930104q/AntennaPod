@@ -43,4 +43,14 @@ public class DownloadErrorLabel {
                 return R.string.download_error_error_unknown;
         }
     }
+
+    @StringRes
+    public static int categoryLabel(DownloadError error) {
+        switch (error.getCategory()) {
+            case NETWORK: return R.string.download_error_category_network;
+            case SERVER: return R.string.download_error_category_server;
+            case STORAGE: return R.string.download_error_category_storage;
+            default: return R.string.download_error_category_other;
+        }
+    }
 }

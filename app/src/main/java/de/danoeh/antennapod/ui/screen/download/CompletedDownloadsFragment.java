@@ -2,6 +2,7 @@ package de.danoeh.antennapod.ui.screen.download;
 
 import android.content.DialogInterface;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.ContextMenu;
 import android.view.LayoutInflater;
@@ -68,9 +69,11 @@ public class CompletedDownloadsFragment extends Fragment
     public static final String TAG = "DownloadsFragment";
     public static final String ARG_SHOW_LOGS = "show_logs";
     private static final String KEY_UP_ARROW = "up_arrow";
+    private static final long FULL_REFRESH_THROTTLE_MS = 1000;
 
     private Set<String> runningDownloads = new HashSet<>();
     private List<FeedItem> items = new ArrayList<>();
+    private long lastFullRefreshMs = 0;
     private CompletedDownloadsListAdapter adapter;
     private EpisodeItemListRecyclerView recyclerView;
     private Disposable disposable;
@@ -213,6 +216,11 @@ public class CompletedDownloadsFragment extends Fragment
             }
         }
         if (!newRunningDownloads.equals(runningDownloads)) {
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastFullRefreshMs < FULL_REFRESH_THROTTLE_MS) {
+                return; // A reload just happened, the next progress event will refresh again
+            }
+            lastFullRefreshMs = now;
             runningDownloads = newRunningDownloads;
             loadItems();
             return; // Refreshed anyway
@@ -278,8 +286,9 @@ public class CompletedDownloadsFragment extends Fragment
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onEventMainThread(PlaybackPositionEvent event) {
         if (adapter != null) {
-            for (int i = 0; i < adapter.getItemCount(); i++) {
-                EpisodeItemViewHolder holder = (EpisodeItemViewHolder) recyclerView.findViewHolderForAdapterPosition(i);
+            for (int i = 0; i < recyclerView.getChildCount(); i++) {
+                EpisodeItemViewHolder holder = (EpisodeItemViewHolder)
+                        recyclerView.getChildViewHolder(recyclerView.getChildAt(i));
                 if (holder != null && holder.isPlayingItem()) {
                     holder.notifyPlaybackPositionUpdated(event);
                     break;

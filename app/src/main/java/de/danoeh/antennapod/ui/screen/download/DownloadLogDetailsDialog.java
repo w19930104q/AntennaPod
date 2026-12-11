@@ -142,7 +142,14 @@ public class DownloadLogDetailsDialog extends DialogFragment {
         viewBinding.episodeNameLabel.setText(episodeName);
         viewBinding.episodeContainer.setVisibility(episodeName == null ? View.GONE : View.VISIBLE);
 
-        final String humanReadableReason = getString(DownloadErrorLabel.from(downloadResult.getReason()));
+        final String humanReadableReason;
+        if (downloadResult.isSuccessful()) {
+            humanReadableReason = getString(DownloadErrorLabel.from(downloadResult.getReason()));
+        } else {
+            humanReadableReason = getString(R.string.download_error_with_category,
+                    getString(DownloadErrorLabel.categoryLabel(downloadResult.getReason())),
+                    getString(DownloadErrorLabel.from(downloadResult.getReason())));
+        }
         viewBinding.humanReadableReasonLabel.setText(humanReadableReason);
         viewBinding.technicalReasonLabel.setText(message);
         viewBinding.fileUrlLabel.setText(url);
